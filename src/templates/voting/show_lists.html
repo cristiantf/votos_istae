@@ -31,13 +31,19 @@
                     <div class="card-body d-flex flex-column">
                         <h5 class="card-title">{{ clist.name }}</h5>
                         <p class="card-text flex-grow-1">Presiona el botón para votar por esta lista.</p>
-                        <button class="btn btn-primary w-100 vote-btn" 
-                                data-period-id="{{ period.id }}" 
-                                data-list-id="{{ clist.id }}" 
-                                data-list-name="{{ clist.name }}"
-                                data-vote-url="{{ url_for('voting.cast_vote', period_id=period.id) }}">
-                            <i class="fas fa-vote-yea"></i> Votar por {{ clist.name }}
-                        </button>
+                        <div class="mt-auto">
+                            <button type="button" class="btn btn-outline-info w-100 mb-2 font-weight-bold" data-toggle="modal" data-target="#candidatesModal-{{ clist.id }}">
+                                <i class="fas fa-users"></i> Ver Candidatos
+                            </button>
+                            
+                            <button class="btn btn-primary w-100 vote-btn" 
+                                    data-period-id="{{ period.id }}" 
+                                    data-list-id="{{ clist.id }}" 
+                                    data-list-name="{{ clist.name }}"
+                                    data-vote-url="{{ url_for('voting.cast_vote', period_id=period.id) }}">
+                                <i class="fas fa-vote-yea"></i> Votar por {{ clist.name }}
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -51,10 +57,62 @@
         {% endif %}
     </div>
 
-    <div class="text-center mt-4">
-        <a href="{{ url_for('main.index') }}" class="btn btn-secondary">Volver a la lista de elecciones</a>
     </div>
 </div>
+{% endblock %}
+
+{% block modals %}
+<!-- Modals para Ver Candidatos de cada Lista -->
+{% if lists %}
+    {% for clist in lists %}
+    <div class="modal fade" id="candidatesModal-{{ clist.id }}" tabindex="-1" aria-labelledby="candidatesModalLabel-{{ clist.id }}" aria-hidden="true">
+      <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg">
+          <div class="modal-header bg-light">
+            <h5 class="modal-title font-weight-bold text-primary" id="candidatesModalLabel-{{ clist.id }}">
+              <i class="fas fa-list-alt"></i> Candidatos: {{ clist.name }}
+            </h5>
+            <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar">
+                <span aria-hidden="true">&times;</span>
+            </button>
+          </div>
+          <div class="modal-body bg-light">
+            {% if clist.candidates.count() > 0 %}
+                <div class="row">
+                {% for candidate in clist.candidates %}
+                    <div class="col-md-6 mb-3">
+                        <div class="d-flex align-items-center border rounded p-3 bg-white shadow-sm h-100">
+                            {% if candidate.image %}
+                                <img src="{{ url_for('static', filename=candidate.image) }}" alt="Foto de {{ candidate.name }}" class="rounded-circle mr-3" style="width: 75px; height: 75px; object-fit: cover; border: 2px solid #4e73df;">
+                            {% else %}
+                                <img src="{{ url_for('static', filename='uploads/candidate_pics/default.png') }}" alt="Foto por defecto" class="rounded-circle mr-3 opacity-50" style="width: 75px; height: 75px; object-fit: cover; border: 2px solid #d1d3e2; opacity: 0.7;">
+                            {% endif %}
+                            <div>
+                                <h6 class="mb-1 font-weight-bold text-dark">{{ candidate.name }}</h6>
+                                <span class="badge badge-info">{{ candidate.dignity }}</span>
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+                </div>
+            {% else %}
+                <div class="alert alert-info m-3 text-center shadow-sm" role="alert">
+                    <i class="fas fa-info-circle fa-2x mb-2 text-info d-block"></i>
+                    Aún no se han registrado candidatos para esta lista.
+                </div>
+            {% endif %}
+          </div>
+          <div class="modal-footer bg-white border-top-0">
+            <button type="button" class="btn btn-secondary text-dark border-0 bg-light" data-dismiss="modal">Cerrar</button>
+            <button type="button" class="btn btn-primary" onclick="$('#candidatesModal-{{ clist.id }}').modal('hide'); setTimeout(() => { document.querySelector('button[data-list-id=\'{{ clist.id }}\']').click(); }, 350);">
+                <i class="fas fa-vote-yea"></i> Votar por {{ clist.name }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+{% endif %}
 
 <!-- Modal for camera -->
 <div class="modal fade" id="cameraModal" tabindex="-1" aria-labelledby="cameraModalLabel" aria-hidden="true" data-backdrop="static">
@@ -78,7 +136,6 @@
     </div>
   </div>
 </div>
-
 {% endblock %}
 
 {% block scripts %}

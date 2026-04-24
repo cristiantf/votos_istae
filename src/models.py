@@ -3,6 +3,7 @@ from src import db, login_manager
 from flask_login import UserMixin
 from werkzeug.security import generate_password_hash, check_password_hash
 from sqlalchemy.orm import joinedload
+from datetime import datetime
 
 voter_period_association = db.Table('voter_period_association',
     db.Column('voter_id', db.Integer, db.ForeignKey('voter.id')),
@@ -67,3 +68,14 @@ class Vote(db.Model):
     latitude = db.Column(db.Float)
     longitude = db.Column(db.Float)
     photo_path = db.Column(db.String(256))
+
+class AuditLog(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    action = db.Column(db.String(128), nullable=False)
+    target = db.Column(db.String(256), nullable=True)
+    timestamp = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    ip_address = db.Column(db.String(45), nullable=True)
+    
+    # Relationship to user
+    user = db.relationship('User', backref=db.backref('audit_logs', lazy=True))

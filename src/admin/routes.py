@@ -14,6 +14,7 @@ from src.models import Voter, ElectionPeriod, CandidateList, Candidate, User, Vo
 from src.utils import load_voters_from_excel
 from werkzeug.utils import secure_filename
 from src.decorators import admin_required
+from src.audit import log_action_in_db
 
 def save_picture(form_picture, subfolder='profile_pics'):
     random_hex = secrets.token_hex(8)
@@ -47,6 +48,7 @@ def upload_voters(period_id):
         file.save(filepath)
         try:
             load_voters_from_excel(filepath, period_id)
+            log_action_in_db('Carga masiva de votantes', target=f'Periodo ID: {period_id}')
             flash('Votantes cargados correctamente!', 'success')
         except Exception as e:
             flash(f'Ocurrió un error: {e}', 'danger')
@@ -70,6 +72,7 @@ def add_election_period():
         new_period = ElectionPeriod(name=form.name.data)
         db.session.add(new_period)
         db.session.commit()
+        log_action_in_db('Creó periodo electoral', target=f'{new_period.name}')
         flash('¡Nuevo periodo electoral creado!', 'success')
         return redirect(url_for('admin.list_election_periods'))
     return render_template('admin/add_election_period.html', form=form)
@@ -109,6 +112,7 @@ def delete_voter_from_period(voter_id, period_id):
     if voter in period.voters:
         period.voters.remove(voter)
         db.session.commit()
+        log_action_in_db('Removió votante de periodo', target=f'{voter.name} de {period.name}')
         flash(f'El votante {voter.name} {voter.lastname} ha sido removido del periodo.', 'success')
     else:
         flash('El votante no se encuentra en este periodo electoral.', 'warning')
@@ -159,6 +163,7 @@ def edit_election_period(period_id):
     if form.validate_on_submit():
         period.name = form.name.data
         db.session.commit()
+        log_action_in_db('Editó periodo electoral', target=f'{period.name}')
         flash('El periodo electoral ha sido actualizado.', 'success')
         return redirect(url_for('admin.list_election_periods'))
     return render_template('admin/edit_election_period.html', form=form, period=period)
@@ -170,6 +175,7 @@ def delete_election_period(period_id):
     period = ElectionPeriod.query.get_or_404(period_id)
     db.session.delete(period)
     db.session.commit()
+    log_action_in_db('Eliminó periodo electoral', target=f'{period.name}')
     flash('El periodo electoral ha sido eliminado.', 'success')
     return redirect(url_for('admin.list_election_periods'))
 
@@ -180,6 +186,7 @@ def toggle_active_period(period_id):
     period = ElectionPeriod.query.get_or_404(period_id)
     period.is_active = not period.is_active
     db.session.commit()
+    log_action_in_db('Cambió estado de periodo', target=f'{period.name} a {"Activo" if period.is_active else "Inactivo"}')
     flash(f'El estado de "{period.name}" ha sido cambiado a {"Activo" if period.is_active else "Inactivo"}.', 'success')
     return redirect(url_for('admin.list_election_periods'))
 
@@ -227,6 +234,7 @@ def add_list(period_id):
             new_list.image = picture_file
         db.session.add(new_list)
         db.session.commit()
+        log_action_in_db('Creó lista de candidatos', target=f'{new_list.name}')
         flash('Nueva lista creada con éxito.', 'success')
     else:
         flash('No se pudo crear la lista. Revisa los datos.', 'danger')
@@ -244,6 +252,7 @@ def edit_list(list_id):
             picture_file = save_picture(form.image.data, subfolder='list_images')
             candidate_list.image = picture_file
         db.session.commit()
+        log_action_in_db('Editó lista de candidatos', target=f'{candidate_list.name}')
         flash('La lista ha sido actualizada.', 'success')
         return redirect(url_for('admin.manage_election_period', period_id=candidate_list.election_period_id))
     return render_template('admin/edit_list.html', form=form, candidate_list=candidate_list)
@@ -256,6 +265,7 @@ def delete_list(list_id):
     period_id = candidate_list.election_period_id
     db.session.delete(candidate_list)
     db.session.commit()
+    log_action_in_db('Eliminó lista de candidatos', target=f'{candidate_list.name}')
     flash('La lista ha sido eliminada.', 'success')
     return redirect(url_for('admin.manage_election_period', period_id=period_id))
 
@@ -301,6 +311,7 @@ def add_candidate(list_id):
             new_candidate.image = picture_file
         db.session.add(new_candidate)
         db.session.commit()
+        log_action_in_db('Añadió candidato', target=f'{new_candidate.name} a Lista ID: {list_id}')
         flash('Nuevo candidato añadido con éxito.', 'success')
     else:
         # Form errors will be flashed by Flask-WTF
@@ -319,6 +330,7 @@ def edit_candidate(candidate_id):
             picture_file = save_picture(form.image.data, subfolder='candidate_pics')
             candidate.image = picture_file
         db.session.commit()
+        log_action_in_db('Editó candidato', target=f'{candidate.name}')
         flash('El candidato ha sido actualizado.', 'success')
         return redirect(url_for('admin.manage_list', list_id=candidate.candidate_list_id))
     return render_template('admin/edit_candidate.html', form=form, candidate=candidate)
@@ -332,6 +344,7 @@ def delete_candidate(candidate_id):
     list_id = candidate.candidate_list_id
     db.session.delete(candidate)
     db.session.commit()
+    log_action_in_db('Eliminó candidato', target=f'{candidate.name}')
     flash('El candidato ha sido eliminado.', 'success')
     return redirect(url_for('admin.manage_list', list_id=list_id))
 
@@ -347,6 +360,7 @@ def edit_voter(voter_id):
         voter.lastname = form.lastname.data
         voter.cedula = form.cedula.data
         db.session.commit()
+        log_action_in_db('Editó votante', target=f'{voter.name} (cédula {voter.cedula})')
         flash('Información del votante actualizada.', 'success')
         if from_period_id:
             return redirect(url_for('admin.manage_election_period', period_id=from_period_id))
@@ -373,5 +387,17 @@ def toggle_admin(user_id):
     else:
         user.is_admin = not user.is_admin
         db.session.commit()
+        log_action_in_db('Cambió privilegios admin', target=f'{user.username} a {"Administrador" if user.is_admin else "Usuario"}')
         flash(f'{user.username} es ahora {"un administrador" if user.is_admin else "un usuario normal"}.', 'success')
     return redirect(url_for('admin.list_users'))
+
+@bp.route('/audit_logs')
+@login_required
+@admin_required
+def audit_logs():
+    from src.models import AuditLog
+    from flask import request
+    page = request.args.get('page', 1, type=int)
+    # Mostramos los últimos 50 por página
+    logs = AuditLog.query.order_by(AuditLog.timestamp.desc()).paginate(page=page, per_page=50)
+    return render_template('admin/audit_logs.html', title='Registro de Auditoría', logs=logs)

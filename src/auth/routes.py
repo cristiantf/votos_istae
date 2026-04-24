@@ -5,6 +5,7 @@ from src.auth import bp
 from src.auth.forms import LoginForm, RegistrationForm
 from src.models import User, Voter
 from src import db
+from src.audit import log_action_in_db
 
 @bp.route('/login', methods=['GET', 'POST'])
 def login():
@@ -21,6 +22,7 @@ def login():
             return redirect(url_for('auth.login'))
         
         login_user(user, remember=form.remember_me.data)
+        log_action_in_db("Inicio de sesión exitoso", target=f"Usuario: {user.username}")
         
         next_page = request.args.get('next')
         if not next_page or not next_page.startswith('/'):
@@ -35,6 +37,7 @@ def login():
 
 @bp.route('/logout')
 def logout():
+    log_action_in_db("Cierre de sesión", target=f"Usuario: {current_user.username}")
     logout_user()
     flash('Has cerrado sesión exitosamente.', 'info')
     return redirect(url_for('main.index'))
@@ -61,6 +64,7 @@ def register():
         user.set_password(form.password.data)
         db.session.add(user)
         db.session.commit()
+        log_action_in_db("Nuevo usuario registrado", target=f"Cédula: {voter.cedula}", user_id=user.id)
         flash('¡Felicidades, ahora eres un usuario registrado!', 'success')
         return redirect(url_for('auth.login'))
         
