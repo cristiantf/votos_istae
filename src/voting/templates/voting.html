@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>Vota en {{ period.name }}</h2>
+<form method="post">
+    {% for candidate in candidates %}
+    <input type="radio" id="{{ candidate.id }}" name="candidate" value="{{ candidate.id }}">
+    <label for="{{ candidate.id }}">{{ candidate.name }}</label><br>
+    {% endfor %}
+    <button type="submit">Votar</button>
+</form>
+{% endblock %}

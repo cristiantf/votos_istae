@@ -1,0 +1,264 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container mt-5">
+    <div class="text-center mb-4">
+        <h1>{{ period.name }}</h1>
+        <p class="lead">Selecciona la lista de tu preferencia y haz clic en "Votar" para registrar tu elección.</p>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <div class="row justify-content-center">
+        {% if lists %}
+            {% for clist in lists %}
+            <div class="col-md-4 mb-4">
+                <div class="card h-100 text-center">
+                    {% if clist.image %}
+                        <img src="{{ url_for('static', filename=clist.image) }}" class="card-img-top" alt="Imagen de la lista {{ clist.name }}" style="max-height: 200px; object-fit: contain; margin-top: 10px;">
+                    {% else %}
+                        <img src="{{ url_for('static', filename='uploads/list_images/default.png') }}" class="card-img-top" alt="Imagen por defecto" style="max-height: 200px; object-fit: contain; margin-top: 10px;">
+                    {% endif %}
+                    <div class="card-body d-flex flex-column">
+                        <h5 class="card-title">{{ clist.name }}</h5>
+                        <p class="card-text flex-grow-1">Presiona el botón para votar por esta lista.</p>
+                        <button class="btn btn-primary w-100 vote-btn" 
+                                data-period-id="{{ period.id }}" 
+                                data-list-id="{{ clist.id }}" 
+                                data-list-name="{{ clist.name }}"
+                                data-vote-url="{{ url_for('voting.cast_vote', period_id=period.id) }}">
+                            <i class="fas fa-vote-yea"></i> Votar por {{ clist.name }}
+                        </button>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="col-12">
+                <div class="alert alert-warning" role="alert">
+                    No hay listas de candidatos registradas para este proceso electoral todavía.
+                </div>
+            </div>
+        {% endif %}
+    </div>
+
+    <div class="text-center mt-4">
+        <a href="{{ url_for('main.index') }}" class="btn btn-secondary">Volver a la lista de elecciones</a>
+    </div>
+</div>
+
+<!-- Modal for camera -->
+<div class="modal fade" id="cameraModal" tabindex="-1" aria-labelledby="cameraModalLabel" aria-hidden="true" data-backdrop="static">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="cameraModalLabel"><i class="fas fa-camera"></i> Verificación de Identidad</h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+            <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body text-center">
+        <!-- playsinline and muted son requeridos para que funcione en iOS Safari/iPhone -->
+        <video id="video" width="100%" autoplay playsinline muted style="border-radius: 8px; background: #000;"></video>
+        <canvas id="canvas" style="display:none;"></canvas>
+        <p class="text-muted mt-2 small">Por favor, encuadra tu rostro claramente para validar tu identidad.</p>
+      </div>
+      <div class="modal-footer justify-content-center">
+        <button type="button" class="btn btn-primary btn-lg rounded-pill px-4" id="snap"><i class="fas fa-camera"></i> Tomar Foto y Votar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentVoteData = {};
+
+document.querySelectorAll('.vote-btn').forEach(button => {
+    button.addEventListener('click', function() {
+        const periodId = this.dataset.periodId;
+        const listId = this.dataset.listId;
+        const listName = this.dataset.listName;
+        const voteUrl = this.dataset.voteUrl;
+
+        Swal.fire({
+            title: 'Confirmar Voto',
+            text: `¿Estás seguro de que quieres votar por la lista '${listName}'? Esta acción es final y no se puede deshacer.`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#3085d6',
+            cancelButtonColor: '#d33',
+            confirmButtonText: '<i class="fas fa-check"></i> Sí, continuar',
+            cancelButtonText: 'Cancelar'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                startVotingProcess(periodId, listId, voteUrl);
+            }
+        });
+    });
+});
+
+function startVotingProcess(periodId, listId, voteUrl) {
+    currentVoteData = { periodId, listId, voteUrl };
+
+    // Advise on non-https issues (Mobile blocks sensors on HTTP)
+    if (!window.isSecureContext && window.location.hostname !== 'localhost') {
+        Swal.fire('Advertencia de Red', 'Tu conexión no es segura (HTTP). Es posible que el navegador bloquee la cámara y el GPS.', 'warning');
+    }
+
+    if (!navigator.geolocation) {
+        Swal.fire('Error', 'La geolocalización no es compatible con tu navegador móvil.', 'error');
+        return;
+    }
+
+    // Pedir permiso de CÁMARA PRIMERO abriendo el modal
+    openCameraModal();
+}
+
+function openCameraModal() {
+    Swal.fire({
+        title: 'Iniciando Cámara...',
+        text: 'Por favor, permite el acceso a la cámara para identificarte.',
+        allowOutsideClick: false,
+        didOpen: () => { Swal.showLoading(); }
+    });
+
+    const video = document.getElementById('video');
+
+    if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        // En móviles, forzar que se use preferiblemente la cámara frontal con facingMode: "user"
+        navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } })
+        .then(function(stream) {
+            Swal.close();
+            $('#cameraModal').modal('show');
+            video.srcObject = stream;
+            // Catch play errors explicitly
+            video.play().catch(e => console.error("Error playing video:", e));
+        })
+        .catch(function(err) {
+            console.error('Error camera:', err);
+            Swal.fire('Error de Cámara', `No se pudo acceder a tu cámara. Motivo: ${err.message}. Por favor revisa y permite los permisos del navegador.`, 'error');
+        });
+    } else {
+        Swal.fire('Error', 'Tu navegador no soporta el acceso a la cámara web o te encuentras en una conexión insegura HTTP.', 'error');
+    }
+}
+
+document.getElementById('snap').addEventListener('click', function() {
+    const canvas = document.getElementById('canvas');
+    const video = document.getElementById('video');
+    
+    // Check if video is actually playing and rendering before snapping
+    if (!video.videoWidth || !video.videoHeight) {
+        Swal.fire('Cargando...', 'La cámara aún no envía la imagen, espera un segundo.', 'info');
+        return;
+    }
+
+    const context = canvas.getContext('2d');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    
+    try {
+        currentVoteData.photo = canvas.toDataURL('image/jpeg');
+    } catch (e) {
+        console.error(e);
+        Swal.fire('Error', 'No se pudo procesar la foto.', 'error');
+        return;
+    }
+
+    // Apagar camara y cerrar modal
+    stopVideoTracks();
+    $('#cameraModal').modal('hide');
+
+    // LUEGO DE LA FOTO, pedir GPS
+    requestGpsAndSendVote();
+});
+
+function requestGpsAndSendVote() {
+    Swal.fire({
+        title: 'Obteniendo tu ubicación...',
+        text: 'Por favor, permite el acceso al GPS para verificar desde dónde votas.',
+        allowOutsideClick: false,
+        didOpen: () => { Swal.showLoading(); }
+    });
+
+    navigator.geolocation.getCurrentPosition(position => {
+        currentVoteData.latitude = position.coords.latitude;
+        currentVoteData.longitude = position.coords.longitude;
+        
+        Swal.fire({
+            title: 'Registrando tu voto...',
+            text: 'Enviando información cifrada, por favor espera.',
+            allowOutsideClick: false,
+            didOpen: () => { Swal.showLoading(); }
+        });
+
+        sendVote();
+    }, error => {
+        console.error('Error getting location:', error);
+        let errorMsg = 'No se pudo obtener tu ubicación. Por favor, asegúrate de tener activado el GPS.';
+        if (error.code === 1) errorMsg = 'Has denegado el permiso de GPS. Debes permitirlo en tu navegador para que el voto sea válido.';
+        Swal.fire('Error de Ubicación', errorMsg, 'error');
+    }, {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 0
+    });
+}
+
+function stopVideoTracks() {
+    const video = document.getElementById('video');
+    if (video && video.srcObject) {
+        video.srcObject.getTracks().forEach(track => track.stop());
+    }
+}
+
+function sendVote() {
+    fetch(currentVoteData.voteUrl, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(currentVoteData),
+    })
+    .then(response => {
+        if (!response.ok) {
+            return response.text().then(text => { 
+                console.error("No es JSON:", text);
+                throw new Error('El servidor falló al procesar el voto.');
+            });
+        }
+        return response.json();
+    })
+    .then(data => {
+        if (data.success) {
+            // Success flash will be created by python, just redirect
+            window.location.href = "{{ url_for('main.index') }}";
+        } else {
+            Swal.fire('Error de Votación', data.message, 'error');
+        }
+    })
+    .catch((error) => {
+        console.error('Fetch error:', error);
+        Swal.fire('Error de Comunicación', 'Ha ocurrido un problema de red al enviar tu voto.', 'error');
+    });
+}
+
+// Apagar hardware cuando el modal se cierre (presionando fuera del recuadro o 'X')
+$('#cameraModal').on('hidden.bs.modal', function () {
+    stopVideoTracks();
+});
+</script>
+{% endblock %}

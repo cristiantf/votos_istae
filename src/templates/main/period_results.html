@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container mb-5">
+    <div class="text-center my-4">
+        <h2><i class="fas fa-chart-pie"></i> Resultados Oficiales</h2>
+        <h3 class="text-primary">{{ period.name }}</h3>
+        <p class="lead">Se emitieron un total de <strong>{{ total_votes }}</strong> votos en esta elección.</p>
+        <hr>
+    </div>
+
+    {% if lists %}
+    <div class="row align-items-center">
+        <!-- Gráfico en Móvil va Arriba -->
+        <div class="col-md-5 mb-4 mb-md-0">
+            <div class="card shadow-sm border-0">
+                <div class="card-body">
+                    <canvas id="publicResultsChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <!-- Tabla a la derecha en Web -->
+        <div class="col-md-7">
+            <div class="table-responsive">
+                <table class="table table-hover shadow-sm bg-white rounded">
+                    <thead class="bg-primary text-white">
+                        <tr>
+                            <th scope="col" class="border-0 rounded-left">#</th>
+                            <th scope="col" class="border-0">Nombre de la Lista</th>
+                            <th scope="col" class="border-0 text-center">Votos</th>
+                            <th scope="col" class="border-0 text-center rounded-right">Porcentaje</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            {% for list in lists %}
+            <tr>
+                <td class="font-weight-bold">{{ loop.index }}</td>
+                <td>{{ list.name }}</td>
+                <td class="text-center">{{ list.vote_count }}</td>
+                <td class="text-center font-weight-bold text-primary">
+                    {% if total_votes > 0 %}
+                    {{ "{:.2f}%".format((list.vote_count / total_votes) * 100) }}
+                    {% else %}
+                    0.00%
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <div class="alert alert-warning" role="alert">
+        <i class="fas fa-exclamation-triangle"></i> No se registraron listas para esta elección, por lo que no se pueden mostrar resultados.
+    </div>
+    {% endif %}
+
+    <div class="text-center mt-5">
+        <a href="{{ url_for('main.results') }}" class="btn btn-secondary px-4 py-2"><i class="fas fa-arrow-left"></i> Volver a Todos los Resultados</a>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const ctxElement = document.getElementById('publicResultsChart');
+    if (ctxElement) {
+        const labels = [{% for list in lists %}'{{ list.name }}',{% endfor %}];
+        const dataValues = [{% for list in lists %}{{ list.vote_count }},{% endfor %}];
+        
+        new Chart(ctxElement.getContext('2d'), {
+            type: 'doughnut',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Votos Obtenidos',
+                    data: dataValues,
+                    backgroundColor: [
+                        'rgba(54, 162, 235, 0.7)',
+                        'rgba(255, 99, 132, 0.7)',
+                        'rgba(75, 192, 192, 0.7)',
+                        'rgba(255, 206, 86, 0.7)',
+                        'rgba(153, 102, 255, 0.7)',
+                        'rgba(255, 159, 64, 0.7)'
+                    ],
+                    borderColor: '#ffffff',
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: { padding: 20 }
+                    }
+                },
+                cutout: '65%'
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

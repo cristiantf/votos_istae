@@ -1,0 +1,12 @@
+Flask
+Flask-SQLAlchemy
+python-dotenv
+Flask-WTF
+Flask-Login
+Flask-Migrate
+pandas
+openpyxl
+PyMySQL
+pytest
+pytest-flask
+xlsxwriter

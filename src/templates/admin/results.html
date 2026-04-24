@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container mb-5">
+    <div class="d-flex justify-content-between align-items-center my-4">
+        <h2><i class="fas fa-poll"></i> Reporte de Resultados: {{ period.name }}</h2>
+        <button id="downloadPdfBtn" class="btn btn-danger"><i class="fas fa-file-pdf"></i> Descargar Reporte
+            (PDF)</button>
+    </div>
+
+    <div id="report-region" class="p-4 bg-white rounded shadow-sm">
+        <div class="text-center mb-4">
+            <h3 class="mb-0 font-weight-bold">Instituto Superior Tecnológico Alberto Enriquez - ISTAE</h3>
+            <p class="text-muted">Acta de Resultados Electorales Oficiales</p>
+            <hr>
+        </div>
+
+        <div class="row text-center mb-5">
+            <div class="col-md-4">
+                <div class="card bg-light border-0 shadow-sm">
+                    <div class="card-body">
+                        <i class="fas fa-users fa-3x text-primary mb-2"></i>
+                        <h4 class="card-title mb-0">{{ total_voters }}</h4>
+                        <p class="card-text text-muted">Total del Padrón Electoral</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card bg-light border-0 shadow-sm">
+                    <div class="card-body">
+                        <i class="fas fa-check-circle fa-3x text-success mb-2"></i>
+                        <h4 class="card-title mb-0">{{ total_votes }}</h4>
+                        <p class="card-text text-muted">Votos Emitidos</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card bg-light border-0 shadow-sm">
+                    <div class="card-body">
+                        <i class="fas fa-user-times fa-3x text-danger mb-2"></i>
+                        <h4 class="card-title mb-0">{{ abstentions }}</h4>
+                        <p class="card-text text-muted">Abstenciones</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <!-- Gráfico de Resultados -->
+            <div class="col-lg-8">
+                <div class="card">
+                    <div class="card-header">
+                        Gráfico de Votos
+                    </div>
+                    <div class="card-body">
+                        <canvas id="resultsChart"></canvas>
+                    </div>
+                </div>
+            </div>
+            <!-- Tabla de Resultados -->
+            <div class="col-lg-4">
+                <div class="card">
+                    <div class="card-header">
+                        Desglose de Votos
+                    </div>
+                    <div class="card-body">
+                        <table class="table table-striped">
+                            <thead>
+                                <tr>
+                                    <th>Lista</th>
+                                    <th>Votos</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for i in range(chart_labels|length) %}
+                                <tr>
+                                    <td>{{ chart_labels[i] }}</td>
+                                    <td>{{ chart_data[i] }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="text-center mt-5 mb-3" id="signature-block" style="display: none;">
+        <div class="row mt-5 pt-5">
+            <div class="col-6">
+                <hr style="width: 60%; border-top: 1px solid #000;">
+                <p>Firma del Presidente del Tribunal</p>
+            </div>
+            <div class="col-6">
+                <hr style="width: 60%; border-top: 1px solid #000;">
+                <p>Sello de la Institución</p>
+            </div>
+        </div>
+    </div>
+</div> <!-- End report-region -->
+
+<div class="mt-4">
+    <a href="{{ url_for('admin.list_election_periods') }}" class="btn btn-secondary">
+        <i class="fas fa-arrow-left"></i> Volver a Periodos Electorales
+    </a>
+</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<!-- Librerías de Visualización y Reportes -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"
+    integrity="sha512-GsLlZN/3F2ErC5ifS5QtgpiJtWd43JWSuIgh7mbzZ8zBps+dvLusV+eNQATqgA/HdeKFVgA5v3S/cIrLF7QnIg=="
+    crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+
+<!-- Transferencia segura de datos desde Jinja hacia JavaScript -->
+<script id="chartLabelsData" type="application/json">
+    {{ chart_labels|tojson }}
+</script>
+<script id="chartValuesData" type="application/json">
+    {{ chart_data|tojson }}
+</script>
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        // Leer los datos JSON incrustados en el HTML arriba
+        const chartLabels = JSON.parse(document.getElementById('chartLabelsData').textContent);
+        const chartData = JSON.parse(document.getElementById('chartValuesData').textContent);
+
+        const ctx = document.getElementById('resultsChart').getContext('2d');
+        const resultsChart = new Chart(ctx, {
+            type: 'bar', // Tipo de gráfico
+            data: {
+                labels: chartLabels,
+                datasets: [{
+                    label: 'Número de Votos',
+                    data: chartData,
+                    backgroundColor: [
+                        'rgba(54, 162, 235, 0.6)',
+                        'rgba(255, 99, 132, 0.6)',
+                        'rgba(75, 192, 192, 0.6)',
+                        'rgba(255, 206, 86, 0.6)',
+                        'rgba(153, 102, 255, 0.6)',
+                        'rgba(255, 159, 64, 0.6)'
+                    ],
+                    borderColor: [
+                        'rgba(54, 162, 235, 1)',
+                        'rgba(255, 99, 132, 1)',
+                        'rgba(75, 192, 192, 1)',
+                        'rgba(255, 206, 86, 1)',
+                        'rgba(153, 102, 255, 1)',
+                        'rgba(255, 159, 64, 1)'
+                    ],
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            // Asegurar que solo se muestren enteros en el eje Y
+                            stepSize: 1
+                        }
+                    }
+                },
+                responsive: true,
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    title: {
+                        display: false
+                    }
+                }
+            }
+        });
+
+        // Lógica para exportar a PDF
+        document.getElementById('downloadPdfBtn').addEventListener('click', function () {
+            const element = document.getElementById('report-region');
+
+            // Mostrar bloque de firmas solo para el PDF
+            document.getElementById('signature-block').style.display = 'block';
+
+            const opt = {
+                margin: 10,
+                filename: 'Reporte_Resultados_{{ period.name|replace(" ", "_") }}.pdf',
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2 },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+
+            // Generar PDF y luego ocultar firmas otra vez
+            html2pdf().set(opt).from(element).save().then(function () {
+                document.getElementById('signature-block').style.display = 'none';
+            });
+        });
+    });
+</script>
+{% endblock %}

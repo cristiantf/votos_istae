@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container mt-4">
+    <h1>Admin Dashboard</h1>
+    <p>Welcome, {{ current_user.username }}!</p>
+    <hr>
+
+    <div class="row">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">Gestionar Elecciones</h5>
+                    <p class="card-text">Crear, ver y gestionar períodos electorales.</p>
+                    <a href="{{ url_for('admin.list_election_periods') }}" class="btn btn-primary">Ir a Elecciones</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">Gestionar Usuarios</h5>
+                    <p class="card-text">Ver usuarios y gestionar su estado de administrador.</p>
+                    <a href="{{ url_for('admin.list_users') }}" class="btn btn-secondary">Ir a Usuarios</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

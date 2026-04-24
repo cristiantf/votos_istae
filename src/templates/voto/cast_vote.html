@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <h2>Vota en {{ period.name }}</h2>
+    <p>Por favor, selecciona una de las siguientes listas para emitir tu voto. Esta acción es final.</p>
+    <hr>
+
+    <form action="" method="post" novalidate>
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title">Selecciona una Lista</h5>
+                {% for list in lists %}
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="radio" name="candidate_list" id="list{{ list.id }}"
+                        value="{{ list.id }}" required>
+                    <label class="form-check-label" for="list{{ list.id }}">
+                        <strong>{{ list.name }}</strong>
+                    </label>
+                    <ul class="list-unstyled ms-4 mt-2">
+                        {% for candidate in list.candidates %}
+                        <li><small>{{ candidate.name }}</small></li>
+                        {% else %}
+                        <li><small>No hay candidatos en esta lista.</small></li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        <button type="submit" class="btn btn-primary mt-3">Votar</button>
+    </form>
+    <hr>
+    <a href="{{ url_for('voto.index') }}" class="btn btn-outline-secondary">Volver a Elecciones</a>
+</div>
+{% endblock %}
